@@ -61,6 +61,8 @@ Mahdi keeps one page, `last touched.md`, at the vault root. It reads the `redclu
 
 ## Daily focus report
 
+The automatic nightly report is **off by default**, so a day has one summary that you or another tool writes under `what got done / where to start next`. Turn it on with `defaults write local.kaushal.secondbrainlaps mahdiNightlyReport -bool true`. The menu bar's **Write today’s focus report** command always works. Lap timing is recorded either way.
+
 At 11:59 p.m. local time, Mahdi writes short report bullets directly under the day's wrap-up. It refreshes the report after midnight to include the last minute. If the Mac is asleep or the app is closed, missed reports are written when Mahdi runs again. The menu bar's **Write today’s focus report** command previews the day so far in the same section.
 
 Keep writing your usual notes. On macOS 26 or later with Apple Intelligence enabled, Mahdi uses Apple's on-device model to group timestamped notes by project and summarize concrete progress and next steps. Mahdi adds the measured timer total separately, excluding recorded breaks. Reports are generated locally.

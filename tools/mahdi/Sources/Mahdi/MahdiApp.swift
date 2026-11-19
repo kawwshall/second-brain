@@ -29,6 +29,7 @@ struct Session: Codable {
     var timer: Timer?
     var pending: Task<Void, Never>?
     private var lastReportCheck: Date?
+    private var lastTouchedRefresh: Date?
     @Published var reportStatus = ""
     @Published private(set) var reporting = false
     init() {
@@ -132,6 +133,10 @@ struct Session: Codable {
 
     private func checkReports(at date: Date) {
         let calendar = Calendar.current
+        // Keep `last touched` current through the day, without needing a report.
+        if let last = lastTouchedRefresh, date.timeIntervalSince(last) < 1800 {} else { lastTouchedRefresh = date; refreshTouched() }
+        // Nightly report in the daily note is opt-in: `defaults write local.kaushal.secondbrainlaps mahdiNightlyReport -bool true`.
+        guard UserDefaults.standard.bool(forKey: "mahdiNightlyReport") else { return }
         guard !reporting, let log, let minute = calendar.dateInterval(of: .minute, for: date)?.start,
               minute != lastReportCheck else { return }
         lastReportCheck = minute
