@@ -51,6 +51,14 @@ swift run --package-path tools/mahdi MahdiChecks
 
 The build script uses `swift`, `codesign`, and the included `.icns` asset. To package directly into a chosen directory, set `MAHDI_INSTALL_DIR`; quit an existing installed app before replacing it.
 
+## Unlogged nudge
+
+When Mahdi is ready (no lap running) and you are actively using the Mac, the widget's label changes from "ready" to, for example, "42m unlogged" once 30 minutes pass since your last logged line that day. Nothing pops up and there is no sound. Start a lap with a starting note, or open the note editor, to log what you are doing. It stays quiet before your first line of the day.
+
+## Last touched
+
+Mahdi keeps one page, `last touched.md`, at the vault root. It reads the `redclub` list in your year note (any `.md` in `notosur/` with a `redclub` heading) and, for each item that contains a `[[link]]`, shows the last daily note that links it and how many days ago. Items without a link say so; add a link to track them. The page refreshes when the app opens, when you connect a vault, after each daily report, and from the menu bar's **Update last touched**. Mahdi only writes this page; it never edits your year note or Home. The starter Home embeds it with `![[last touched]]`.
+
 ## Daily focus report
 
 At 11:59 p.m. local time, Mahdi writes short report bullets directly under the day's wrap-up. It refreshes the report after midnight to include the last minute. If the Mac is asleep or the app is closed, missed reports are written when Mahdi runs again. The menu bar's **Write today’s focus report** command previews the day so far in the same section.

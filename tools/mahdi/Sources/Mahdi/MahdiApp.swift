@@ -14,6 +14,7 @@ struct Session: Codable {
     var noteDate = Date()
     var noteHasTimestamp: Bool?
     var lapID = UUID().uuidString
+    var lastLogged: Date?
 }
 
 @MainActor final class Model: ObservableObject {
@@ -42,8 +43,21 @@ struct Session: Codable {
         s = (try? JSONDecoder().decode(Session.self, from: Data(contentsOf: stateURL))) ?? Session()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
         if s.noteHasTimestamp == nil { s.noteHasTimestamp = !s.update.isEmpty }
-        if vault != nil { _ = flush() }
+        if vault != nil { _ = flush(); refreshTouched() }
         tick()
+    }
+    /// Minutes unlogged, shown only while ready and the Mac is actually in use.
+    var nudge: Int? {
+        guard s.phase == "ready", vault != nil,
+              CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!) < 300 else { return nil }
+        return unloggedMinutes(lastLogged: s.lastLogged, now: now)
+    }
+    func refreshTouched(announce: Bool = false) {
+        guard let log else { return }
+        do {
+            let ok = try log.writeLastTouched(today: Date())
+            if announce { reportStatus = ok ? "Last touched updated." : "No year note with a redclub list found in notosur." }
+        } catch { if announce { reportStatus = "Last touched could not be saved: \(error.localizedDescription)" } }
     }
     var remaining: Int { max(0, Int(ceil((s.deadline ?? now).timeIntervalSince(now)))) }
     var clock: String { String(format: "%02d:%02d", remaining / 60, remaining % 60) }
@@ -56,7 +70,7 @@ struct Session: Codable {
             error = "Choose an available Obsidian vault first."; return false
         }
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { error = ""; return true }
-        do { try log.write(id: id, date: date, text: text); error = ""; saved = "Saved to \(log.dateName(date))"; return true }
+        do { try log.write(id: id, date: date, text: text); error = ""; saved = "Saved to \(log.dateName(date))"; s.lastLogged = Date(); return true }
         catch { self.error = "Could not write daily note: \(error.localizedDescription)"; return false }
     }
     func start() {
@@ -180,6 +194,7 @@ struct Session: Codable {
             reportStatus = "\(method) saved to \(log.dateName(date))."
             if summary == nil { reportStatus += " " + detail }
         }
+        refreshTouched()
     }
     func closeLap() {
         guard flush() else { return }
@@ -205,6 +220,7 @@ struct Session: Codable {
             try JSONEncoder().encode(selected.path).write(to: configURL, options: .atomic)
             vault = selected; error = ""; saved = "Vault connected"
             lastReportCheck = nil
+            refreshTouched()
             checkReports(at: Date())
         } catch { self.error = "Could not save vault setting: \(error.localizedDescription)" }
     }
@@ -230,7 +246,8 @@ struct ContentView: View {
             }.frame(width: 32, height: 32)
             VStack(alignment: .leading, spacing: 0) {
                 Text(m.s.phase == "focus" || m.s.phase == "break" ? m.clock : m.s.phase == "ready" ? "25:00" : "00:00").font(.system(size: 25, weight: .medium, design: .rounded)).monospacedDigit()
-                Text(m.error.isEmpty ? title : "save failed").font(.system(size: 10)).foregroundStyle(m.error.isEmpty ? Color.secondary : .red)
+                Text(!m.error.isEmpty ? "save failed" : m.nudge.map { "\($0)m unlogged" } ?? title).font(.system(size: 10))
+                    .foregroundStyle(!m.error.isEmpty ? Color.red : m.nudge != nil ? .orange : .secondary)
             }
             Spacer(minLength: 0)
             Button { notes.toggle() } label: { Image(systemName: m.s.phase == "ready" ? "play.fill" : "square.and.pencil").frame(width: 25, height: 30) }.buttonStyle(.plain).help("Open notes and lap controls")
@@ -306,6 +323,7 @@ final class FloatingPanel: NSPanel {
             Button("Show Mahdi", action: PanelHost.show)
             Button("Daily note", action: model.openDaily)
             Button("Write today’s focus report", action: model.reportToday).disabled(model.vault == nil || model.reporting)
+            Button("Update last touched") { model.refreshTouched(announce: true) }.disabled(model.vault == nil)
             if !model.reportStatus.isEmpty { Text(model.reportStatus) }
             Button("Choose vault…", action: model.chooseVault).disabled(model.s.phase != "ready" && model.vault != nil)
             Divider()

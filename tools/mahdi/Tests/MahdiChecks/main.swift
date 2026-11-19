@@ -145,3 +145,42 @@ func checkDailyReport() throws {
 
 try checkDailyReport()
 print("Passed daily-report checks against a temporary vault.")
+
+func checkNudgeAndLastTouched() throws {
+    let cal = Calendar.current
+    let noon = cal.date(from: DateComponents(year: 2026, month: 11, day: 17, hour: 12))!
+    try expect(unloggedMinutes(lastLogged: nil, now: noon) == nil, "no log yet means no nudge")
+    try expect(unloggedMinutes(lastLogged: noon.addingTimeInterval(-29 * 60), now: noon) == nil, "under 30m is quiet")
+    try expect(unloggedMinutes(lastLogged: noon.addingTimeInterval(-42 * 60), now: noon) == 42, "30m or more nudges")
+    try expect(unloggedMinutes(lastLogged: noon.addingTimeInterval(-20 * 3600), now: noon) == nil, "yesterday's log does not nudge")
+
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let fm = FileManager.default
+    try fm.createDirectory(at: root.appendingPathComponent("notosur"), withIntermediateDirectories: true)
+    try fm.createDirectory(at: root.appendingPathComponent("datodine"), withIntermediateDirectories: true)
+    let year = "# this year\n\n## redclub\n- mlp grade — [[MLP project]]\n- [ ] client work — [[PCK Agro - Project|PCK]]\n- read the book\n- [[Never touched]]\n\n## blueclub\n- [[Other]]\n"
+    try year.write(to: root.appendingPathComponent("notosur/This year.md"), atomically: true, encoding: .utf8)
+    try "# 26·318\nworked on [[mlp project]] today\n".write(to: root.appendingPathComponent("datodine/26·318.md"), atomically: true, encoding: .utf8)
+    try "# 26·320\n[[PCK Agro - Project]] call\n".write(to: root.appendingPathComponent("datodine/26·320.md"), atomically: true, encoding: .utf8)
+    try "# 26·321\nmentions [[Other]] only\n".write(to: root.appendingPathComponent("datodine/26·321.md"), atomically: true, encoding: .utf8)
+    let log = DailyLog(vault: root)
+    try expect(try log.writeLastTouched(today: noon), "year note found")
+    let page = try String(contentsOf: root.appendingPathComponent("last touched.md"), encoding: .utf8)
+    try expect(page.contains("[[MLP project]] — [[26·318]] · 3 days ago"), "latest linking day, case-insensitive")
+    try expect(page.contains("[[PCK Agro - Project|PCK]] — [[26·320]] · 1 day ago"), "alias links count")
+    try expect(page.contains("- read the book — add a [[link]] to track"), "unlinked items say so")
+    try expect(page.contains("[[Never touched]] — not in a daily note yet"), "untouched item")
+    try expect(!page.contains("Other"), "only redclub items are listed")
+    let first = try Data(contentsOf: root.appendingPathComponent("last touched.md"))
+    try expect(try log.writeLastTouched(today: noon) && (try Data(contentsOf: root.appendingPathComponent("last touched.md"))) == first, "rewrite is stable")
+    try expect(try Data(contentsOf: root.appendingPathComponent("notosur/This year.md")) == Data(year.utf8), "year note untouched")
+    let empty = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: empty, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: empty) }
+    try expect(try DailyLog(vault: empty).writeLastTouched(today: noon) == false, "no year note means no page")
+    try expect(!fm.fileExists(atPath: empty.appendingPathComponent("last touched.md").path))
+}
+
+try checkNudgeAndLastTouched()
+print("Passed unlogged-nudge and last-touched checks against temporary vaults.")
