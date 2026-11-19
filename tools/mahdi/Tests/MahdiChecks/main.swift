@@ -184,3 +184,45 @@ func checkNudgeAndLastTouched() throws {
 
 try checkNudgeAndLastTouched()
 print("Passed unlogged-nudge and last-touched checks against temporary vaults.")
+
+func checkVerifiedSummary() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let log = DailyLog(vault: root)
+    let day = Calendar.current.startOfDay(for: Date())
+    let path = log.file(day)
+    try FileManager.default.createDirectory(at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try """
+    # t
+
+    logs
+    10:58 want mahdi to write summary with ai support so powered it with apple intelligence
+    11:40 turned on apple intelligence, cleared some storage, replying to nikhil
+    14:30 submitted genai ga and milestone w codex now mlp milestone
+    15:07 codex struggling to improve on mlp rank, trying eda experiments
+    15:24 genai rank improved somewhat still trying
+    18:29 now learning about inference engineering and kv cache
+
+    what got done / where to start next
+    """.write(to: path, atomically: true, encoding: .utf8)
+    let source = try log.reportSource(for: day, through: day.addingTimeInterval(86_000))!
+    let result = source.verified([
+        (["14:30"], "Submitted the GenAI GA and milestone with Codex."),
+        (["15:24"], "GenAI rank improved somewhat."),
+        (["15:07"], "MLP rank improved."),
+        (["11:40"], "Submitted milestone for viva prep."),
+        (["18:29"], "Learned about inference engineering and KV cache."),
+        (["9:99"], "Learned about inference engineering."),
+        ([], "Wrote a long essay about databases."),
+    ])
+    try expect(result.lines == ["14:30 — Submitted the GenAI GA and milestone with Codex.",
+                                "15:24 — GenAI rank improved somewhat.",
+                                "18:29 — Learned about inference engineering and KV cache."], "only backed-up lines, in time order: \(result.lines)")
+    try expect(result.dropped == 4, "invented outcome, wrong source, bad time, no time are dropped")
+    let notice = "Basic report — On-device AI is unavailable."
+    try log.writeReport(for: day, through: day.addingTimeInterval(86_000), notice: notice)
+    try expect(try String(contentsOf: path, encoding: .utf8).contains("- " + notice), "fallback names its reason")
+}
+
+try checkVerifiedSummary()
+print("Passed AI-summary verification checks against a temporary vault.")

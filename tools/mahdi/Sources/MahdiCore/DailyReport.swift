@@ -47,6 +47,48 @@ extension DailyLog {
                 "\nTimer intervals (clock time only):\n" + intervals.joined(separator: "\n")
         }
 
+        /// The day's notes in small consecutive groups, so the AI reads a few lines at a time.
+        public func chunks(size: Int = 2) -> [(times: [String], input: String)] {
+            let formatter = DateFormatter(); formatter.dateFormat = "HH:mm"
+            return stride(from: 0, to: notes.count, by: size).map { start in
+                let group = notes[start..<min(start + size, notes.count)]
+                return (group.map { formatter.string(from: $0.time) },
+                        group.map { "\(formatter.string(from: $0.time)) \($0.text)" }.joined(separator: "\n"))
+            }
+        }
+
+        /// Keeps only AI lines your own notes back up. A line must cite the time(s) of the
+        /// notes it summarizes, share most of its key words with them, and use an outcome
+        /// word (submitted, improved, fixed…) only if a cited note used that exact word.
+        public func verified(_ items: [(at: [String], summary: String)]) -> (lines: [String], dropped: Int) {
+            func clock(_ text: String) -> String? {
+                let parts = text.trimmingCharacters(in: .whitespaces).split(separator: ":")
+                guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]) else { return nil }
+                return String(format: "%02d:%02d", h, m)
+            }
+            func words(_ text: String) -> [String] {
+                text.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)
+            }
+            let outcomes: Set<String> = ["improved", "submitted", "completed", "finished", "fixed", "solved", "cleared",
+                                         "connected", "passed", "sent", "done", "resolved", "configured", "booked",
+                                         "installed", "published", "merged", "created", "built"]
+            let formatter = DateFormatter(); formatter.dateFormat = "HH:mm"
+            var kept: [(time: String, line: String)] = []
+            var dropped = 0
+            for item in items {
+                let times = item.at.compactMap(clock)
+                let evidence = notes.filter { times.contains(formatter.string(from: $0.time)) }.map(\.text).joined(separator: " ")
+                let have = Set(words(evidence))
+                let key = words(item.summary).filter { $0.count >= 5 }
+                let overlap = key.isEmpty ? 1.0 : Double(key.filter { k in have.contains { $0.prefix(5) == k.prefix(5) } }.count) / Double(key.count)
+                let claimed = words(item.summary).filter { outcomes.contains($0) }
+                if let first = times.sorted().first, !evidence.isEmpty, overlap >= 0.5, claimed.allSatisfy(have.contains) {
+                    kept.append((first, first + " — " + item.summary))
+                } else { dropped += 1 }
+            }
+            return (kept.sorted { $0.time < $1.time }.map(\.line), dropped)
+        }
+
         fileprivate var timerTotal: String? {
             let points = Set(timings.flatMap { [max(start, $0.start), min(end, $0.end)] }).sorted()
             let duration = zip(points, points.dropFirst()).reduce(0.0) { sum, pair in
@@ -88,7 +130,7 @@ extension DailyLog {
 
     @discardableResult
     public func writeReport(for date: Date, through cutoff: Date, summary: [String]? = nil,
-                            source: ReportSource? = nil) throws -> Bool {
+                            source: ReportSource? = nil, notice: String? = nil) throws -> Bool {
         guard let current = try reportSource(for: date, through: cutoff) else { return false }
         if let source, current != source { throw ReportError.notesChanged }
         let path = file(date)
@@ -101,7 +143,7 @@ extension DailyLog {
             lines = FocusReport(notes: current.notes, timings: current.timings,
                                 start: current.start, end: current.end).lines
         }
-        let block = lines.joined(separator: "\n") + "\n"
+        let block = ((notice.map { ["- " + $0] } ?? []) + lines).joined(separator: "\n") + "\n"
         let indexPath = vault.appendingPathComponent(".mahdi-reports.json")
         var reports: [String: String] = [:]
         if FileManager.default.fileExists(atPath: indexPath.path) {

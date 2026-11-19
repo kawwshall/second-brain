@@ -181,18 +181,29 @@ struct Session: Codable {
         }
         var summary: [String]?
         var detail = ReportAI.status
-        do {
-            summary = try await ReportAI.summarize(source)
-            if summary == nil, detail == "On-device AI is ready." {
-                detail = "AI returned no supported summary."
+        var dropped = 0
+        // The on-device AI summary is opt-in: `defaults write local.kaushal.secondbrainlaps mahdiUseAI -bool true`.
+        let useAI = UserDefaults.standard.bool(forKey: "mahdiUseAI")
+        if useAI {
+            do {
+                if let result = try await ReportAI.summarize(source) {
+                    dropped = result.dropped
+                    if result.lines.isEmpty {
+                        if detail == "On-device AI is ready." { detail = "AI lines did not match your notes." }
+                    } else { summary = result.lines }
+                } else if detail == "On-device AI is ready." {
+                    detail = "AI returned no summary."
+                }
+            } catch {
+                detail = "On-device AI couldn’t summarize this log."
             }
-        } catch {
-            detail = "On-device AI couldn’t summarize this log."
         }
-        if try log.writeReport(for: date, through: cutoff, summary: summary, source: source) {
+        if try log.writeReport(for: date, through: cutoff, summary: summary, source: source,
+                               notice: useAI && summary == nil ? "Basic report — \(detail)" : nil) {
             let method = summary == nil ? "Basic report" : "AI report"
             reportStatus = "\(method) saved to \(log.dateName(date))."
-            if summary == nil { reportStatus += " " + detail }
+            if summary == nil, useAI { reportStatus += " " + detail }
+            else if dropped > 0 { reportStatus += " \(dropped) AI line(s) left out: your notes didn’t back them up." }
         }
         refreshTouched()
     }
