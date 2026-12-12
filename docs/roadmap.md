@@ -1,6 +1,6 @@
 # Next improvements
 
-Working now: portable vault selection, daily/yearly starter notes, compact floating timer, 25/5 laps, autosaved notes, plain logs, session recovery, custom Dock icon, and a repeatable app build.
+Working now: portable vault selection, daily/yearly starter notes, compact floating timer, 25-minute laps with proportional breaks, autosaved notes, plain logs, session recovery, custom Dock icon, and a repeatable app build.
 
 Possible next steps, not implemented promises:
 

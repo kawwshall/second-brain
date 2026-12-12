@@ -6,7 +6,7 @@ A 240 × 70 point floating Pomodoro companion for macOS. Drag it wherever it is 
 
 - Click the play button, connect your vault, and write an optional starting note. **Start lap** begins 25 minutes of focus.
 - The note button opens a small editor. Notes autosave after an 800 ms typing pause. Continue editing the current entry, or choose **New note** for another one.
-- At expiry, or when you choose **Finish…**, write an optional closing note. **Save & take 5** starts a five-minute break.
+- At expiry, or when you choose **Finish…**, write an optional closing note. **Save & take break** starts a break of one minute per five minutes focused (at least 1, at most 5), so a full lap earns 5 minutes and a lap closed at 7 earns 2.
 - When the break ends, the next lap waits for you to start it.
 
 Daily entries contain only a local timestamp and the text you enter:

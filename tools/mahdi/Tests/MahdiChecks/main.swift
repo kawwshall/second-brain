@@ -146,6 +146,16 @@ func checkDailyReport() throws {
 try checkDailyReport()
 print("Passed daily-report checks against a temporary vault.")
 
+func checkBreakLength() throws {
+    try expect(breakSeconds(focused: 25 * 60) == 300, "full lap earns 5 minutes")
+    try expect(breakSeconds(focused: 7 * 60) == 120, "7 minutes earns 2")
+    try expect(breakSeconds(focused: 3 * 60) == 60, "short lap earns the 1 minute floor")
+    try expect(breakSeconds(focused: 0) == 60, "zero focus still floors at 1 minute")
+    try expect(breakSeconds(focused: 40 * 60) == 300, "never more than 5 minutes")
+}
+try checkBreakLength()
+print("Passed break-length checks.")
+
 func checkNudgeAndLastTouched() throws {
     let cal = Calendar.current
     let noon = cal.date(from: DateComponents(year: 2026, month: 11, day: 17, hour: 12))!
@@ -159,16 +169,16 @@ func checkNudgeAndLastTouched() throws {
     let fm = FileManager.default
     try fm.createDirectory(at: root.appendingPathComponent("notosur"), withIntermediateDirectories: true)
     try fm.createDirectory(at: root.appendingPathComponent("datodine"), withIntermediateDirectories: true)
-    let year = "# this year\n\n## redclub\n- mlp grade — [[MLP project]]\n- [ ] client work — [[PCK Agro - Project|PCK]]\n- read the book\n- [[Never touched]]\n\n## blueclub\n- [[Other]]\n"
+    let year = "# this year\n\n## redclub\n- mlp grade — [[MLP project]]\n- [ ] client work — [[Client project|Client]]\n- read the book\n- [[Never touched]]\n\n## blueclub\n- [[Other]]\n"
     try year.write(to: root.appendingPathComponent("notosur/This year.md"), atomically: true, encoding: .utf8)
     try "# 26·318\nworked on [[mlp project]] today\n".write(to: root.appendingPathComponent("datodine/26·318.md"), atomically: true, encoding: .utf8)
-    try "# 26·320\n[[PCK Agro - Project]] call\n".write(to: root.appendingPathComponent("datodine/26·320.md"), atomically: true, encoding: .utf8)
+    try "# 26·320\n[[Client project]] call\n".write(to: root.appendingPathComponent("datodine/26·320.md"), atomically: true, encoding: .utf8)
     try "# 26·321\nmentions [[Other]] only\n".write(to: root.appendingPathComponent("datodine/26·321.md"), atomically: true, encoding: .utf8)
     let log = DailyLog(vault: root)
     try expect(try log.writeLastTouched(today: noon), "year note found")
     let page = try String(contentsOf: root.appendingPathComponent("last touched.md"), encoding: .utf8)
     try expect(page.contains("[[MLP project]] — [[26·318]] · 3 days ago"), "latest linking day, case-insensitive")
-    try expect(page.contains("[[PCK Agro - Project|PCK]] — [[26·320]] · 1 day ago"), "alias links count")
+    try expect(page.contains("[[Client project|Client]] — [[26·320]] · 1 day ago"), "alias links count")
     try expect(page.contains("- read the book — add a [[link]] to track"), "unlinked items say so")
     try expect(page.contains("[[Never touched]] — not in a daily note yet"), "untouched item")
     try expect(!page.contains("Other"), "only redclub items are listed")

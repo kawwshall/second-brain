@@ -4,6 +4,16 @@ A small Obsidian setup and the tools that make it easier to use. Short priority 
 
 This repository shares the reusable setup and source code. It does not contain the author's personal vault, daily logs, client work, chat exports, or session data.
 
+## Quick start (Mac)
+
+```sh
+git clone https://github.com/kawwshall/second-brain.git
+cd second-brain
+./scripts/setup.sh
+```
+
+The script asks you to name two things: your second brain (it becomes the folder `~/<name>`) and your focus timer (it becomes `~/Applications/<name>.app`). There is no default, so both are yours. It creates your own copy of the starter vault and a `CLAUDE.md` (so Claude Code knows the conventions), then builds and installs the timer. To skip the questions, run `SECOND_BRAIN_NAME="…" TIMER_NAME="…" ./scripts/setup.sh`. It never overwrites an existing vault or interrupts a running lap. Then open `~/<your second brain>/vault` in Obsidian and connect the same folder in Mahdi. The manual steps below do the same thing by hand.
+
 ## Start with the vault
 
 1. Clone this repository, then **copy** `vault-template` somewhere outside the checkout and give it your own name.
@@ -18,8 +28,8 @@ Daily files live in `datodine/` and use personal dates such as `26·308` (year +
 Requires **macOS 14 or later** and the **Swift 6 toolchain** (Xcode 16 or later, or compatible Command Line Tools). If developer tools are missing, run `xcode-select --install` first. No package dependencies, accounts, or API keys.
 
 ```sh
-git clone https://github.com/kawwshall/second-brain-ecosystem.git
-cd second-brain-ecosystem
+git clone https://github.com/kawwshall/second-brain.git
+cd second-brain
 ./scripts/build-mahdi.sh
 mkdir -p "$HOME/Applications"
 cp -R dist/Mahdi.app "$HOME/Applications/"
@@ -38,6 +48,8 @@ The build script produces a locally ad-hoc-signed app. This first release is sou
 | --- | --- |
 | `vault-template/` | Clean starter vault: navigation, clubs, daily template, and simple protocol suggestions |
 | `tools/mahdi/` | Native SwiftUI/AppKit timer, icon assets, daily-log writer, and tests |
+| `workspace-template/` | `CLAUDE.md` for the folder that holds your vault, so Claude Code follows the same conventions |
+| `scripts/setup.sh` | One-step setup: vault copy, `CLAUDE.md`, build and install Mahdi |
 | `scripts/build-mahdi.sh` | Builds and packages `Mahdi.app` with its Dock icon |
 | `docs/` | Workflow, architecture, and next improvements |
 

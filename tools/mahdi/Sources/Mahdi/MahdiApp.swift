@@ -2,6 +2,9 @@ import SwiftUI
 import AppKit
 import MahdiCore
 
+/// The timer's display name, set when the app is built (default Mahdi).
+let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Mahdi"
+
 struct Session: Codable {
     var phase = "ready"
     var deadline: Date?
@@ -15,6 +18,8 @@ struct Session: Codable {
     var noteHasTimestamp: Bool?
     var lapID = UUID().uuidString
     var lastLogged: Date?
+    var focusEnd: Date?
+    var breakSeconds: Double?
 }
 
 @MainActor final class Model: ObservableObject {
@@ -90,6 +95,7 @@ struct Session: Codable {
         if let deadline = s.deadline, now >= deadline {
             if s.phase == "focus" {
                 if let start = s.started, !saveTiming(id: s.lapID, start: start, end: deadline) { return }
+                s.focusEnd = deadline
                 s.phase = "closing"; NSSound(named: "Glass")?.play(); NSApp.activate(ignoringOtherApps: true)
             }
             else if s.phase == "break" { s.phase = "ready"; s.opening = ""; NSSound(named: "Glass")?.play(); NSApp.activate(ignoringOtherApps: true) }
@@ -115,8 +121,11 @@ struct Session: Codable {
     func finish() {
         pending?.cancel()
         guard flush() else { return }
-        if let start = s.started, let deadline = s.deadline,
-           !saveTiming(id: s.lapID, start: start, end: min(Date(), deadline)) { return }
+        if let start = s.started, let deadline = s.deadline {
+            let end = min(Date(), deadline)
+            guard saveTiming(id: s.lapID, start: start, end: end) else { return }
+            s.focusEnd = end
+        }
         s.phase = "closing"; s.deadline = nil; persist()
     }
 
@@ -215,10 +224,11 @@ struct Session: Codable {
     func closeLap() {
         guard flush() else { return }
         let date = Date()
-        let breakEnd = date.addingTimeInterval(5 * 60)
+        let length = s.started.flatMap { start in s.focusEnd.map { breakSeconds(focused: $0.timeIntervalSince(start)) } } ?? 300
+        let breakEnd = date.addingTimeInterval(length)
         guard record(s.lapID + "-end", date, s.closing),
               saveTiming(id: s.lapID + "-break", start: date, end: breakEnd, isBreak: true) else { return }
-        s.phase = "break"; s.deadline = breakEnd; s.update = ""; s.noteID = UUID().uuidString; s.noteDate = date; s.noteHasTimestamp = false; now = date; persist()
+        s.phase = "break"; s.deadline = breakEnd; s.breakSeconds = length; s.update = ""; s.noteID = UUID().uuidString; s.noteDate = date; s.noteHasTimestamp = false; now = date; persist()
     }
     func chooseVault() {
         guard !reporting else { return }
@@ -256,7 +266,7 @@ struct ContentView: View {
         HStack(spacing: 12) {
             ZStack {
                 Circle().stroke(.secondary.opacity(0.2), lineWidth: 3)
-                Circle().trim(from: 0, to: m.s.phase == "focus" ? CGFloat(m.remaining) / 1500 : m.s.phase == "break" ? CGFloat(m.remaining) / 300 : 1)
+                Circle().trim(from: 0, to: m.s.phase == "focus" ? CGFloat(m.remaining) / 1500 : m.s.phase == "break" ? CGFloat(m.remaining) / CGFloat(m.s.breakSeconds ?? 300) : 1)
                     .stroke(m.s.phase == "break" ? Color.green : Color.orange, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
                 Image(systemName: m.s.phase == "break" ? "leaf" : "timer").font(.system(size: 15))
             }.frame(width: 32, height: 32)
@@ -290,7 +300,7 @@ struct ContentView: View {
                 HStack { Button("New note", action: m.newNote); Spacer(); if m.s.phase == "focus" { Button("Finish…", action: m.finish) } }
                 if m.s.phase == "closing" {
                     editor("Closing note", text: $m.s.closing)
-                    Button("Save & take 5", action: { m.closeLap(); if m.error.isEmpty { notes = false } }).buttonStyle(.borderedProminent)
+                    Button("Save & take break", action: { m.closeLap(); if m.error.isEmpty { notes = false } }).buttonStyle(.borderedProminent)
                 }
             } else { Text("Five minutes to breathe.").foregroundStyle(.secondary) }
             if !m.error.isEmpty { Text(m.error).font(.caption).foregroundStyle(.red); Button("Retry") { _ = m.flush() } }
@@ -311,7 +321,7 @@ final class FloatingPanel: NSPanel {
     static let model = Model()
     func applicationDidFinishLaunching(_ notification: Notification) {
         let panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: 240, height: 70), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.title = "Mahdi"
+        panel.title = appName
         panel.isFloatingPanel = true; panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.isMovableByWindowBackground = true; panel.hidesOnDeactivate = false
@@ -329,14 +339,14 @@ final class FloatingPanel: NSPanel {
     var body: some Scene {
         Settings {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Mahdi").font(.title2.bold())
+                Text(appName).font(.title2.bold())
                 Text(model.vault?.path ?? "No vault connected").font(.caption).textSelection(.enabled)
                 Button("Choose vault…", action: model.chooseVault).disabled(model.s.phase != "ready" && model.vault != nil)
                 Text(ReportAI.status).font(.caption).foregroundStyle(.secondary)
             }.padding(24).frame(width: 360)
         }
         MenuBarExtra {
-            Button("Show Mahdi", action: PanelHost.show)
+            Button("Show \(appName)", action: PanelHost.show)
             Button("Daily note", action: model.openDaily)
             Button("Write today’s focus report", action: model.reportToday).disabled(model.vault == nil || model.reporting)
             Button("Update last touched") { model.refreshTouched(announce: true) }.disabled(model.vault == nil)
@@ -344,6 +354,6 @@ final class FloatingPanel: NSPanel {
             Button("Choose vault…", action: model.chooseVault).disabled(model.s.phase != "ready" && model.vault != nil)
             Divider()
             Button("Quit") { _ = model.flush(); model.persist(); NSApp.terminate(nil) }
-        } label: { Text(model.s.phase == "focus" || model.s.phase == "break" ? "◷ \(model.clock)" : "◷ Mahdi") }
+        } label: { Text(model.s.phase == "focus" || model.s.phase == "break" ? "◷ \(model.clock)" : "◷ \(appName)") }
     }
 }
