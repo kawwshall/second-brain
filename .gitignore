@@ -18,3 +18,8 @@ dist/
 
 **/.mahdi-timing.json
 **/.mahdi-reports.json
+
+# Personal: never committed
+/vault/
+/trash/
+CLAUDE.local.md

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PACKAGE="$ROOT/tools/mahdi"
+PACKAGE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(dirname "$PACKAGE")"
 DEST="${MAHDI_INSTALL_DIR:-$ROOT/dist}"
 NAME="${MAHDI_NAME:-Mahdi}"
 APP="$DEST/$NAME.app"

@@ -1,65 +1,51 @@
-# Second Brain Ecosystem
+# Second brain
 
-A small Obsidian setup and the tools that make it easier to use. Short priority lists, plain daily logs, and study laps. **Mahdi** is the first tool: a tiny native Mac focus timer that writes your notes into your vault.
+One folder that holds everything: a short-list Obsidian vault, a small Mac focus timer that writes into it, and a `CLAUDE.md` so Claude Code works by the same rules in every new chat. You name both the folder and the timer.
 
-This repository shares the reusable setup and source code. It does not contain the author's personal vault, daily logs, client work, chat exports, or session data.
+This repository shares only the reusable setup. It holds no one's personal vault, daily logs, client work or session data.
 
-## Quick start (Mac)
+## Set up (Mac, macOS 14 or later)
 
-```sh
-git clone https://github.com/kawwshall/second-brain.git
-cd second-brain
-./scripts/setup.sh
-```
-
-The script asks you to name two things: your second brain (it becomes the folder `~/<name>`) and your focus timer (it becomes `~/Applications/<name>.app`). There is no default, so both are yours. It creates your own copy of the starter vault and a `CLAUDE.md` (so Claude Code knows the conventions), then builds and installs the timer. To skip the questions, run `SECOND_BRAIN_NAME="…" TIMER_NAME="…" ./scripts/setup.sh`. It never overwrites an existing vault or interrupts a running lap. Then open `~/<your second brain>/vault` in Obsidian and connect the same folder in Mahdi. The manual steps below do the same thing by hand.
-
-## Start with the vault
-
-1. Clone this repository, then **copy** `vault-template` somewhere outside the checkout and give it your own name.
-2. In Obsidian, choose **Open folder as vault** and select that copy.
-3. Open `Home.md`. Use the command palette's **Daily notes: Open today's daily note** to create today's page.
-4. Add your own daily priorities and yearly goals. No community plugins are required.
-
-Daily files live in `datodine/` and use personal dates such as `26·308` (year + day of year). Obsidian's corresponding format is `YY·DDDD`. The starter vault includes this configuration and a daily template. See [the workflow](docs/workflow.md).
-
-## Install Mahdi on a Mac
-
-Requires **macOS 14 or later** and the **Swift 6 toolchain** (Xcode 16 or later, or compatible Command Line Tools). If developer tools are missing, run `xcode-select --install` first. No package dependencies, accounts, or API keys.
+Needs the Swift 6 toolchain (Xcode 16 or later, or Command Line Tools; if missing, run `xcode-select --install` first). No accounts, API keys or packages.
 
 ```sh
 git clone https://github.com/kawwshall/second-brain.git
 cd second-brain
-./scripts/build-mahdi.sh
-mkdir -p "$HOME/Applications"
-cp -R dist/Mahdi.app "$HOME/Applications/"
-open "$HOME/Applications/Mahdi.app"
+./setup.sh
 ```
 
-Click the widget's play/note button, choose your Obsidian vault, and start a lap. You can also use **Choose vault…** in Mahdi's menu bar. Connect the root of the vault, not its `datodine` folder.
+Setup asks for two names of your own. The first renames this folder; the second becomes your timer app in `~/Applications`. It then copies the starter vault to `vault/` (git ignores it, so updates never touch your notes), writes `CLAUDE.local.md` with your names, and builds and installs the timer. Re-running is safe: it never overwrites your vault or interrupts a running lap. For no questions, run `SECOND_BRAIN_NAME="…" TIMER_NAME="…" ./setup.sh`.
 
-The build script produces a locally ad-hoc-signed app. This first release is source-first; it is not an Apple-notarized downloadable installer. [Mahdi's guide](tools/mahdi/README.md) covers behavior, local data, and limitations.
+Then open the `vault/` folder in Obsidian ("Open folder as vault"), click the timer's play button and choose the same folder, and open the whole folder in Claude Code.
 
-<p align="center"><img src="tools/mahdi/Assets/Mahdi.png" width="160" alt="Mahdi: amber m and clock on a teal tile"></p>
+## What's in the folder
 
-## What's here
-
-| Path | Purpose |
+| Path | What it is |
 | --- | --- |
-| `vault-template/` | Clean starter vault: navigation, clubs, daily template, and simple protocol suggestions |
-| `tools/mahdi/` | Native SwiftUI/AppKit timer, icon assets, daily-log writer, and tests |
-| `workspace-template/` | `CLAUDE.md` for the folder that holds your vault, so Claude Code follows the same conventions |
-| `scripts/setup.sh` | One-step setup: vault copy, `CLAUDE.md`, build and install Mahdi |
-| `scripts/build-mahdi.sh` | Builds and packages `Mahdi.app` with its Dock icon |
-| `docs/` | Workflow, architecture, and next improvements |
+| `vault/` | Your notes. Created by setup, private, never committed |
+| `vault-template/` | The clean starter vault setup copies from |
+| `timer/` | Source of the focus timer, its icon, tests and `build.sh` |
+| `CLAUDE.md` | Rules Claude Code reads at the start of every chat |
+| `setup.sh` | One-step setup |
 
-## Develop and update
+## How the vault works
+
+Short lists and plain daily logs. Clubs have a time horizon: red must finish within the period, blue is next, white if possible, gold extra. Daily notes live in `vault/datodine/` and use personal dates like `26·308` (year plus day of year); the starter vault already configures Obsidian for this. Today's red is due today; a year's red goes in the year note, not copied into every day. Start from `Home.md`. The rules in full are in `vault-template/AGENTS.md`.
+
+## How Claude works here
+
+Claude Code sees only the folder you open it in. Each new chat starts blank, reads `CLAUDE.md` (and `CLAUDE.local.md`), and so knows the conventions and where things are. It remembers nothing between chats except what is written in files, so keep decisions in your notes.
+
+## The timer
+
+A small floating 25-minute lap timer that writes timestamped notes into today's daily page. Closing a lap early earns a shorter break (one minute per five focused, 1 to 5). Details, limits and the code layout are in [timer/README.md](timer/README.md).
+
+## Update and develop
 
 ```sh
-swift run --package-path tools/mahdi MahdiChecks
-./scripts/build-mahdi.sh
+git pull
+./setup.sh
+swift run --package-path timer MahdiChecks
 ```
 
-Quit Mahdi before replacing the installed app. After pulling updates, rebuild and replace `Mahdi.app`; its saved vault choice and session stay in Application Support. Copy the starter vault only once so future repository updates cannot overwrite your notes.
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [the roadmap](docs/roadmap.md). Code, starter text, and icon assets are provided under the [MIT license](LICENSE). The icon was AI-generated for this project.
+Quit-safe: setup refuses to install while a lap is running. See [CONTRIBUTING.md](CONTRIBUTING.md). Code, starter text and icon assets are under the [MIT license](LICENSE). The icon was AI-generated for this project.

@@ -6,4 +6,4 @@ Keep the short-list daily-log style. Clubs apply within a time horizon. Daily an
 
 Mahdi stays a small native Mac companion. Logs contain only timestamps and user-entered text. Preserve existing Markdown content when editing logs. No runtime network dependencies by default.
 
-Validate relevant changes with `swift run --package-path tools/mahdi MahdiChecks` and `./scripts/build-mahdi.sh`. File-writing tests must use temporary vaults. Keep setup documentation consistent with the build script.
+Validate relevant changes with `swift run --package-path timer MahdiChecks` and `./timer/build.sh`. File-writing tests must use temporary vaults. Keep setup documentation consistent with the build script.

@@ -1,9 +1,9 @@
 name: Mahdi
 on:
   push:
-    paths: ["tools/mahdi/**", "scripts/**", ".github/workflows/mahdi.yml"]
+    paths: ["timer/**", "setup.sh", ".github/workflows/mahdi.yml"]
   pull_request:
-    paths: ["tools/mahdi/**", "scripts/**", ".github/workflows/mahdi.yml"]
+    paths: ["timer/**", "setup.sh", ".github/workflows/mahdi.yml"]
 permissions:
   contents: read
 jobs:
@@ -12,9 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test daily logging
-        run: swift run --package-path tools/mahdi MahdiChecks
+        run: swift run --package-path timer MahdiChecks
       - name: Package app
-        run: ./scripts/build-mahdi.sh
+        run: ./timer/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Mahdi-local-build
